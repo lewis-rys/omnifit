@@ -1,0 +1,57 @@
+name: omnifit
+description: A new Flutter project.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.10.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/recetas/index.json
+    - assets/recetas/index/1/
+    - assets/recetas/index/2/
+    - assets/recetas/index/3/
+    - assets/recetas/index/4/
+    - assets/recetas/index/5/
+    - assets/recetas/index/6/
+    - assets/recetas/index/7/
+    - assets/recetas/index/8/
+    - assets/recetas/index/a/
+    - assets/recetas/index/b/
+    - assets/recetas/index/c/
+    - assets/recetas/index/d/
+    - assets/recetas/index/e/
+    - assets/recetas/index/f/
+    - assets/recetas/index/g/
+    - assets/recetas/index/h/
+    - assets/recetas/index/i/
+    - assets/recetas/index/j/
+    - assets/recetas/index/k/
+    - assets/recetas/index/l/
+    - assets/recetas/index/m/
+    - assets/recetas/index/n/
+    - assets/recetas/index/o/
+    - assets/recetas/index/p/
+    - assets/recetas/index/q/
+    - assets/recetas/index/r/
+    - assets/recetas/index/s/
+    - assets/recetas/index/t/
+    - assets/recetas/index/u/
+    - assets/recetas/index/v/
+    - assets/recetas/index/w/
+    - assets/recetas/index/x/
+    - assets/recetas/index/y/
+    - assets/recetas/index/z/
