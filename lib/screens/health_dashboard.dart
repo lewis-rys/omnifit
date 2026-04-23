@@ -3,6 +3,8 @@ import '../widgets/input_field.dart';
 import '../widgets/recipe_card.dart';
 import '../widgets/bottom_nav.dart';
 import '../services/receta_service.dart';
+import '../database/sesion.dart';
+import '../database/favoritos.dart';
 
 class HealthDashboard extends StatefulWidget {
   const HealthDashboard({super.key});
@@ -18,30 +20,34 @@ class _HealthDashboardState extends State<HealthDashboard> {
   double imc = 0;
   String estado = "";
 
-  // Colores del tema saludable
   final Color primaryGreen = const Color(0xFF4CAF50);
   final Color accentGreen = const Color(0xFFE8F5E9);
   final Color darkText = const Color(0xFF2D3142);
+
+  @override
+  void initState() {
+    super.initState();
+    RecetaService.preloadIndex().then((_) {
+      RecetaService.preloadLetras(['a', 'e', 'p', 's', 'c', 'l', 'm']);
+    });
+  }
 
   void calcularIMC() {
     final peso = double.tryParse(pesoController.text);
     final alturaCm = double.tryParse(alturaController.text);
     if (peso == null || alturaCm == null || alturaCm == 0) return;
-
     final alturaM = alturaCm / 100;
     final resultado = peso / (alturaM * alturaM);
-
     setState(() {
       imc = resultado;
-      if (resultado < 18.5) {
+      if (resultado < 18.5)
         estado = "Bajo peso";
-      } else if (resultado < 25) {
+      else if (resultado < 25)
         estado = "Normal";
-      } else if (resultado < 30) {
+      else if (resultado < 30)
         estado = "Sobrepeso";
-      } else {
+      else
         estado = "Obesidad";
-      }
     });
   }
 
@@ -53,18 +59,16 @@ class _HealthDashboardState extends State<HealthDashboard> {
     return Colors.redAccent;
   }
 
-  // ✅ Catálogo mejorado: Ahora es una cuadrícula (Grid) más visual
   Widget _buildCatalogo() {
     final categorias = [
       ...List.generate(8, (i) => '${i + 1}'),
       ...List.generate(26, (i) => String.fromCharCode(97 + i)),
     ];
-
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 5, // 5 elementos por fila
+        crossAxisCount: 5,
         crossAxisSpacing: 10,
         mainAxisSpacing: 10,
       ),
@@ -102,16 +106,18 @@ class _HealthDashboardState extends State<HealthDashboard> {
   }
 
   void _abrirCatalogo(String letra) async {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) =>
-          Center(child: CircularProgressIndicator(color: primaryGreen)),
-    );
-
+    final bool yaEnCache = RecetaService.isLetraCached(letra);
+    if (!yaEnCache) {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) =>
+            Center(child: CircularProgressIndicator(color: primaryGreen)),
+      );
+    }
     final recetas = await RecetaService.getPorLetra(letra);
     if (!mounted) return;
-    Navigator.pop(context);
+    if (!yaEnCache) Navigator.pop(context);
 
     showModalBottomSheet(
       context: context,
@@ -164,7 +170,6 @@ class _HealthDashboardState extends State<HealthDashboard> {
   }
 
   void _abrirDetalle(dynamic receta) {
-    final data = receta['data'];
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -172,82 +177,11 @@ class _HealthDashboardState extends State<HealthDashboard> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
       ),
-      builder: (_) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.8,
-        builder: (_, scrollController) => SingleChildScrollView(
-          controller: scrollController,
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey[300],
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                receta['nombre'] ?? "Receta",
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: darkText,
-                ),
-              ),
-              const SizedBox(height: 20),
-              _sectionHeader(Icons.restaurant_menu, "Ingredientes"),
-              const SizedBox(height: 10),
-              ...(data['ingredients'] as List? ?? []).map(
-                (i) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.check_circle_outline,
-                        color: primaryGreen,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(child: Text(i.toString())),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 25),
-              _sectionHeader(Icons.menu_book, "Preparación"),
-              const SizedBox(height: 10),
-              ...(data['directions'] as List? ?? []).asMap().entries.map(
-                (e) => Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      CircleAvatar(
-                        radius: 10,
-                        backgroundColor: primaryGreen,
-                        child: Text(
-                          "${e.key + 1}",
-                          style: const TextStyle(
-                            fontSize: 10,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(child: Text(e.value.toString())),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+      builder: (_) => _DetalleModal(
+        nombre: receta['nombre'] as String? ?? 'Receta',
+        data: receta['data'],
+        primaryGreen: primaryGreen,
+        darkText: darkText,
       ),
     );
   }
@@ -284,7 +218,7 @@ class _HealthDashboardState extends State<HealthDashboard> {
             children: [
               const SizedBox(height: 30),
               Text(
-                "¡Hola! 👋",
+                "¡Hola, ${Session.nombre ?? 'Usuario'}! 👋",
                 style: TextStyle(fontSize: 16, color: Colors.grey[600]),
               ),
               Text(
@@ -295,10 +229,7 @@ class _HealthDashboardState extends State<HealthDashboard> {
                   color: darkText,
                 ),
               ),
-
               const SizedBox(height: 25),
-
-              // Tarjeta de IMC
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
@@ -400,7 +331,6 @@ class _HealthDashboardState extends State<HealthDashboard> {
                   ],
                 ),
               ),
-
               const SizedBox(height: 35),
               const Text(
                 "Explorar Categorías",
@@ -408,7 +338,6 @@ class _HealthDashboardState extends State<HealthDashboard> {
               ),
               const SizedBox(height: 15),
               _buildCatalogo(),
-
               const SizedBox(height: 35),
               const Text(
                 "Recomendaciones",
@@ -430,6 +359,237 @@ class _HealthDashboardState extends State<HealthDashboard> {
         ),
       ),
       bottomNavigationBar: const BottomNav(),
+    );
+  }
+}
+
+// ── Modal de detalle con botón guardar ────────────────────────────────────────
+
+class _DetalleModal extends StatefulWidget {
+  final String nombre;
+  final dynamic data;
+  final Color primaryGreen;
+  final Color darkText;
+
+  const _DetalleModal({
+    required this.nombre,
+    required this.data,
+    required this.primaryGreen,
+    required this.darkText,
+  });
+
+  @override
+  State<_DetalleModal> createState() => _DetalleModalState();
+}
+
+class _DetalleModalState extends State<_DetalleModal> {
+  bool _guardado = false;
+  bool _cargando = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _verificar();
+  }
+
+  Future<void> _verificar() async {
+    final es = await FavoritosService.esFavorito(widget.nombre);
+    if (mounted) setState(() => _guardado = es);
+  }
+
+  Future<void> _toggleFavorito() async {
+    if (_cargando) return;
+    setState(() => _cargando = true);
+
+    if (_guardado) {
+      await FavoritosService.eliminar(widget.nombre);
+      if (mounted)
+        setState(() {
+          _guardado = false;
+          _cargando = false;
+        });
+    } else {
+      final ok = await FavoritosService.guardar(widget.nombre);
+      if (mounted)
+        setState(() {
+          _guardado = ok;
+          _cargando = false;
+        });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.85,
+      builder: (_, scrollController) => Column(
+        children: [
+          // ── Handle + header fijo ──────────────────────────────────
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
+            child: Column(
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey[300],
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        widget.nombre,
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: widget.darkText,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    // ── Botón guardar ─────────────────────────────
+                    GestureDetector(
+                      onTap: _toggleFavorito,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 250),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _guardado
+                              ? widget.primaryGreen
+                              : const Color(0xFFE8F5E9),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: _cargando
+                            ? SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: _guardado
+                                      ? Colors.white
+                                      : widget.primaryGreen,
+                                ),
+                              )
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    _guardado
+                                        ? Icons.bookmark_rounded
+                                        : Icons.bookmark_border_rounded,
+                                    size: 16,
+                                    color: _guardado
+                                        ? Colors.white
+                                        : widget.primaryGreen,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    _guardado ? "Guardado" : "Guardar",
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: _guardado
+                                          ? Colors.white
+                                          : widget.primaryGreen,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Divider(color: Colors.grey.withOpacity(0.15)),
+              ],
+            ),
+          ),
+
+          // ── Contenido scrolleable ─────────────────────────────────
+          Expanded(
+            child: SingleChildScrollView(
+              controller: scrollController,
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _sectionHeader(Icons.restaurant_menu, "Ingredientes"),
+                  const SizedBox(height: 10),
+                  ...(widget.data['ingredients'] as List? ?? []).map(
+                    (i) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.check_circle_outline,
+                            color: widget.primaryGreen,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text(i.toString())),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 25),
+                  _sectionHeader(Icons.menu_book, "Preparación"),
+                  const SizedBox(height: 10),
+                  ...(widget.data['directions'] as List? ?? [])
+                      .asMap()
+                      .entries
+                      .map(
+                        (e) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              CircleAvatar(
+                                radius: 10,
+                                backgroundColor: widget.primaryGreen,
+                                child: Text(
+                                  "${e.key + 1}",
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(child: Text(e.value.toString())),
+                            ],
+                          ),
+                        ),
+                      ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionHeader(IconData icon, String title) {
+    return Row(
+      children: [
+        Icon(icon, color: widget.primaryGreen),
+        const SizedBox(width: 8),
+        Text(
+          title,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+      ],
     );
   }
 }

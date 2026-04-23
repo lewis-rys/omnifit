@@ -1,19 +1,37 @@
 import 'package:flutter/material.dart';
+import 'database/mongo_conexion.dart';
+import 'database/sesion.dart';
+import 'services/receta_service.dart';
+import 'screens/auth/login.dart';
 import 'screens/health_dashboard.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const MyApp());
+
+  // Conectar a MongoDB
+  await MongoService.conectar();
+
+  // Precarga el índice de recetas en segundo plano
+  RecetaService.preloadIndex();
+
+  runApp(const NutriFitApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class NutriFitApp extends StatelessWidget {
+  const NutriFitApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
+    return MaterialApp(
+      title: 'NutriFit',
       debugShowCheckedModeBanner: false,
-      home: HealthDashboard(),
+      theme: ThemeData(
+        colorSchemeSeed: const Color(0xFF4CAF50),
+        useMaterial3: true,
+        scaffoldBackgroundColor: const Color(0xFFF7FBF7),
+      ),
+      // Si hay sesión activa va al dashboard, si no al login
+      home: Session.isLoggedIn() ? const HealthDashboard() : const Login(),
     );
   }
 }
